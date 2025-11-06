@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Panel Principal</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background-color: #f3f4f6;
+      margin: 0;
+      padding: 0;
+    }
+
+    header {
+      background-color: #374151;
+      color: white;
+      padding: 15px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+
+    header button {
+      background-color: #ef4444;
+      border: none;
+      color: white;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 30px;
+      padding: 60px 20px;
+    }
+
+    .card {
+      background: white;
+      width: 260px;
+      height: 180px;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-align: center;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+    }
+
+    .card h2 {
+      margin-top: 10px;
+      color: #111827;
+    }
+
+    .icon {
+      font-size: 45px;
+      color: #2563eb;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Panel de Control</h1>
+    <div>
+      <span id="nombreUsuario"></span>
+      <button id="logoutBtn">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card" onclick="location.href='empleados.html'">
+      <div class="icon">👷</div>
+      <h2>Empleados</h2>
+    </div>
+
+    <div class="card" onclick="location.href='vacaciones.html'">
+      <div class="icon">🌴</div>
+      <h2>Vacaciones</h2>
+    </div>
+
+    <div class="card" onclick="location.href='usuarios.html'">
+      <div class="icon">⚙️</div>
+      <h2>Configuración</h2>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+ <script>
+  document.getElementById('logoutBtn').addEventListener('click', async () => {
+    try {
+      await fetch('/api/auth/logout');
+    } catch (err) {
+      console.error('Error al cerrar sesión', err);
+    }
+    // Eliminar token y usuario
+    localStorage.removeItem('token');
+    localStorage.removeItem('usuario');
+    window.location.href = 'login.html';
+  });
+</script>
+</body>
+</html>

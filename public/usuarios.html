@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Gestión de Usuarios</title>
+  <style>
+    body { font-family: Arial; margin: 30px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background-color: #f2f2f2; }
+    button { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; }
+    .btn-editar { background-color: #2196F3; color: white; }
+    .btn-eliminar { background-color: #f44336; color: white; }
+    #formUsuario { margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <h1>Gestión de Usuarios</h1>
+   <button id="logoutBtn">Cerrar sesión</button>
+
+  <!-- Formulario solo visible para admin -->
+  <form id="formUsuario" style="display: none;">
+    <input type="hidden" id="id">
+    <input type="text" id="nombre" placeholder="Nombre" required>
+    <input type="email" id="correo" placeholder="Correo" required>
+    <input type="password" id="contraseña" placeholder="Contraseña">
+    <select id="rol">
+      <option value="usuario">Usuario</option>
+      <option value="admin">Admin</option>
+    </select>
+    <button type="submit">Guardar</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Nombre</th><th>Correo</th><th>Rol</th><th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody id="tablaUsuarios"></tbody>
+  </table>
+
+  <script src="js/auth.js"></script>
+<script>
+  const tabla = document.getElementById('tablaUsuarios');
+  const form = document.getElementById('formUsuario');
+  let usuarioActual = null;
+  let token = localStorage.getItem('token'); // 🔹 Recuperar el token guardado tras login
+
+  // ✅ Verificar sesión con token
+  async function verificarSesion() {
+  try {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error('No hay token guardado');
+
+    const res = await fetch('/api/usuarios/perfil', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    const data = await res.json();
+    console.log('Respuesta del backend:', data);
+
+    if (!res.ok || !data.id) throw new Error('Token no válido');
+
+    usuarioActual = data;
+
+    // Mostrar formulario solo si es admin
+    if (usuarioActual.rol === 'admin') {
+      form.style.display = 'block';
+    } else {
+      form.style.display = 'none';
+    }
+  } catch (err) {
+    console.warn('No hay sesión activa o token inválido:', err.message);
+    localStorage.removeItem('token');
+    window.location.href = 'login.html';
+  }
+}
+
+  // ✅ Cargar usuarios
+  async function cargarUsuarios() {
+    const res = await fetch('/api/usuarios', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    if (!res.ok) {
+      console.error('Error al obtener usuarios');
+      return;
+    }
+
+    const data = await res.json();
+    tabla.innerHTML = '';
+
+    data.forEach(u => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${u.id}</td>
+        <td>${u.nombre}</td>
+        <td>${u.correo}</td>
+        <td>${u.rol}</td>
+        <td>
+          ${
+            usuarioActual.rol === 'admin'
+              ? `
+                <button class="btn-editar" onclick="editar(${u.id}, '${u.nombre}', '${u.correo}', '${u.rol}')">Editar</button>
+                <button class="btn-eliminar" onclick="eliminar(${u.id})">Eliminar</button>
+              `
+              : '—'
+          }
+        </td>
+      `;
+      tabla.appendChild(tr);
+    });
+  }
+
+  // ✅ Guardar usuario (crear o actualizar)
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+
+    const id = document.getElementById('id').value;
+    const nombre = document.getElementById('nombre').value;
+    const correo = document.getElementById('correo').value;
+    const contraseña = document.getElementById('contraseña').value;
+    const rol = document.getElementById('rol').value;
+
+    const payload = { nombre, correo, rol };
+    if (contraseña) payload.contraseña = contraseña;
+
+    const method = id ? 'PUT' : 'POST';
+    const url = id ? `/api/usuarios/${id}` : '/api/usuarios';
+
+    const res = await fetch(url, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      alert(err.error || 'Error al guardar el usuario');
+      return;
+    }
+
+    form.reset();
+    cargarUsuarios();
+  });
+
+  // ✅ Eliminar usuario
+  async function eliminar(id) {
+    if (!confirm('¿Eliminar este usuario?')) return;
+
+    const res = await fetch(`/api/usuarios/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      alert(err.error || 'Error al eliminar');
+      return;
+    }
+
+    cargarUsuarios();
+  }
+
+  // ✅ Editar usuario
+  function editar(id, nombre, correo, rol) {
+    document.getElementById('id').value = id;
+    document.getElementById('nombre').value = nombre;
+    document.getElementById('correo').value = correo;
+    document.getElementById('rol').value = rol;
+    document.getElementById('contraseña').value = '';
+  }
+
+  // ✅ Inicializar
+  async function inicializar() {
+    await verificarSesion();
+    await cargarUsuarios();
+  }
+
+  inicializar();
+</script>
+
+</body>
+</html>

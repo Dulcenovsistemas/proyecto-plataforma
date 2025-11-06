@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>CRUD Empleados</title>
+  <style>
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    form { 
+      margin-bottom: 20px; 
+      display: none;
+      grid-template-columns: repeat(4, 1fr); 
+      gap: 10px; 
+    }
+    input, select, button { padding: 6px; }
+    button { cursor: pointer; }
+    .btn-nuevo {
+      background-color: #007bff;
+      color: white;
+      padding: 8px 14px;
+      border: none;
+      border-radius: 5px;
+      margin-bottom: 15px;
+    }
+    .btn-nuevo:hover { background-color: #0056b3; }
+  </style>
+</head>
+<body>
+  <button id="logoutBtn">Cerrar sesión</button>
+  <h1>Gestión de Empleados</h1>
+
+  <!-- Botón para crear -->
+  <button id="btnNuevo" class="btn-nuevo">+ Nuevo empleado</button>
+
+  <!-- Botones exportar -->
+  <div style="margin-bottom: 20px;">
+    <button onclick="window.open('/api/empleados/reporte/pdf', '_blank')">Exportar PDF</button>
+    <button onclick="window.open('/api/empleados/reporte/excel', '_blank')">Exportar Excel</button>
+  </div>
+
+  <!-- Formulario -->
+  <form id="formEmpleado" enctype="multipart/form-data">
+    <input type="hidden" id="id" name="id">
+
+    <input type="text" id="nombre" name="nombre" placeholder="Nombre" required>
+    <input type="text" id="apellido_paterno" name="apellido_paterno" placeholder="Apellido Paterno">
+    <input type="text" id="apellido_materno" name="apellido_materno" placeholder="Apellido Materno">
+    <input type="text" id="puesto" name="puesto" placeholder="Puesto">
+
+    <input type="text" id="departamento" name="departamento" placeholder="Departamento">
+    <input type="text" id="imss" name="imss" placeholder="IMSS">
+    <input type="text" id="curp" name="curp" placeholder="CURP">
+    <input type="text" id="rfc" name="rfc" placeholder="RFC">
+
+    <input type="date" id="fecha_nacimiento" name="fecha_nacimiento" required>
+    <input type="date" id="fecha_ingreso" name="fecha_ingreso" required>
+    <input type="text" id="cuenta_clabe" name="cuenta_clabe" placeholder="Cuenta CLABE">
+    <input type="text" id="direccion" name="direccion" placeholder="Dirección">
+
+    <input type="text" id="telefono" name="telefono" placeholder="Teléfono">
+    <select id="estatus" name="estatus">
+      <option value="Activo">Activo</option>
+      <option value="Inactivo">Inactivo</option>
+    </select>
+
+    <label for="foto">Foto del empleado:</label>
+    <input type="file" id="foto" name="foto" accept="image/*">
+
+    <label for="archivos">Archivos del empleado:</label>
+    <input type="file" id="archivos" name="archivos" multiple>
+
+    <button type="submit">Guardar</button>
+  </form>
+
+  <!-- Tabla -->
+  <table id="tablaEmpleados">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Nombre</th>
+        <th>Apellido Paterno</th>
+        <th>Apellido Materno</th>
+        <th>Puesto</th>
+        <th>Departamento</th>
+        <th>IMSS</th>
+        <th>CURP</th>
+        <th>RFC</th>
+        <th>Fecha Nacimiento</th>
+        <th>Fecha Ingreso</th>
+        <th>Cuenta CLABE</th>
+        <th>Dirección</th>
+        <th>Teléfono</th>
+        <th>Estatus</th>
+        <th>Foto</th>
+        <th>Archivos</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script src="js/auth.js"></script>
+<script>
+  const form = document.getElementById('formEmpleado');
+  const btnNuevo = document.getElementById('btnNuevo');
+  const tabla = document.querySelector('#tablaEmpleados tbody');
+  let editando = false;
+  let rolUsuario = null; // 🔹 guardamos el rol
+
+  // 🔹 Mostrar / ocultar formulario
+  btnNuevo.addEventListener('click', () => {
+    if (form.style.display === 'none' || form.style.display === '') {
+      form.style.display = 'grid';
+      btnNuevo.textContent = 'Cancelar';
+    } else {
+      form.style.display = 'none';
+      btnNuevo.textContent = '+ Nuevo empleado';
+      form.reset();
+    }
+  });
+
+  // 🔹 Verificar rol del usuario logueado
+  async function verificarRolUsuario() {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      window.location.href = 'login.html';
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/auth/verify', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (!res.ok) throw new Error('No autorizado');
+      const data = await res.json();
+      rolUsuario = data.usuario.rol;
+
+      // 🔹 Si no es admin, ocultamos el botón "Nuevo empleado"
+      if (rolUsuario !== 'admin') {
+        btnNuevo.style.display = 'none';
+        form.style.display = 'none';
+      }
+
+      // 🔹 Cargar empleados después de verificar el rol
+      cargarEmpleados();
+
+    } catch (err) {
+      console.error('Error al verificar rol:', err);
+      window.location.href = 'login.html';
+    }
+  }
+
+  // 🔹 Cargar empleados
+// 🔹 Cargar empleados
+async function cargarEmpleados() {
+  const token = localStorage.getItem('token');
+  if (!token) {
+    window.location.href = 'login.html';
+    return;
+  }
+
+  const res = await fetch('/api/empleados', {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  });
+
+  if (!res.ok) {
+    console.error('Error al cargar empleados');
+    window.location.href = 'login.html';
+    return;
+  }
+
+  const empleados = await res.json();
+  tabla.innerHTML = '';
+
+  empleados.forEach(emp => {
+    tabla.innerHTML += `
+      <tr>
+        <td>${emp.id}</td>
+        <td>${emp.nombre}</td>
+        <td>${emp.apellido_paterno || ''}</td>
+        <td>${emp.apellido_materno || ''}</td>
+        <td>${emp.puesto || ''}</td>
+        <td>${emp.departamento || ''}</td>
+        <td>${emp.imss || ''}</td>
+        <td>${emp.curp || ''}</td>
+        <td>${emp.rfc || ''}</td>
+        <td>${emp.fecha_nacimiento || ''}</td>
+        <td>${emp.fecha_ingreso || ''}</td>
+        <td>${emp.cuenta_clabe || ''}</td>
+        <td>${emp.direccion || ''}</td>
+        <td>${emp.telefono || ''}</td>
+        <td>${emp.estatus || ''}</td>
+        <td>
+          ${emp.foto 
+            ? `<img src="${emp.foto}" width="60" height="60" style="object-fit:cover;border-radius:50%">` 
+            : '—'}
+        </td>
+        <td>
+          ${emp.archivos && emp.archivos.length
+            ? emp.archivos.map(a => `<a href="${a.ruta_archivo}" target="_blank">${a.nombre_archivo}</a>`).join('<br>')
+            : '—'}
+        </td>
+        <td>
+          ${
+            rolUsuario === 'admin'
+              ? `
+                  <button onclick="window.location.href='editarempleado.html?id=${emp.id}'">Editar</button>
+                  <button onclick="eliminar(${emp.id})">Eliminar</button>
+                `
+              : '—'
+          }
+        </td>
+      </tr>
+    `;
+  });
+}
+
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const formData = new FormData(form);
+
+    if (editando) {
+      await fetch(`/api/empleados/${id.value}`, { method: 'PUT', body: formData });
+      editando = false;
+    } else {
+      await fetch('/api/empleados', { method: 'POST', body: formData });
+    }
+
+    form.reset();
+    form.style.display = 'none';
+    btnNuevo.textContent = '+ Nuevo empleado';
+    cargarEmpleados();
+  });
+
+  async function eliminar(id) {
+  const token = localStorage.getItem('token');
+  if (confirm('¿Seguro que deseas eliminar este empleado?')) {
+    await fetch(`/api/empleados/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    cargarEmpleados();
+  }
+}
+
+
+  verificarRolUsuario(); // 🔹 Ejecutar primero
+</script>
+
+</body>
+</html>

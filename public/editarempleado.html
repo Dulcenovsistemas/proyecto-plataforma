@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Editar Empleado</title>
+  <style>
+    form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+    input, select, button { padding: 6px; }
+    button { grid-column: span 4; width: 100px; }
+    img { width: 60px; height: 60px; object-fit: cover; border-radius: 50%; }
+  </style>
+</head>
+<body>
+  <h1>Editar Empleado</h1>
+
+  <form id="formEditarEmpleado" enctype="multipart/form-data">
+    <input type="hidden" id="id" name="id">
+
+    <input type="text" id="nombre" name="nombre" placeholder="Nombre" required>
+    <input type="text" id="apellido_paterno" name="apellido_paterno" placeholder="Apellido Paterno">
+    <input type="text" id="apellido_materno" name="apellido_materno" placeholder="Apellido Materno">
+    <input type="text" id="puesto" name="puesto" placeholder="Puesto">
+
+    <input type="text" id="departamento" name="departamento" placeholder="Departamento">
+    <input type="text" id="imss" name="imss" placeholder="IMSS">
+    <input type="text" id="curp" name="curp" placeholder="CURP">
+    <input type="text" id="rfc" name="rfc" placeholder="RFC">
+
+    <input type="date" id="fecha_nacimiento" name="fecha_nacimiento" placeholder="Fecha Nacimiento" required>
+    <input type="date" id="fecha_ingreso" name="fecha_ingreso" placeholder="Fecha Ingreso" required>
+    <input type="text" id="cuenta_clabe" name="cuenta_clabe" placeholder="Cuenta CLABE">
+    <input type="text" id="direccion" name="direccion" placeholder="Dirección">
+
+    <input type="text" id="telefono" name="telefono" placeholder="Teléfono">
+    <select id="estatus" name="estatus">
+      <option value="Activo">Activo</option>
+      <option value="Inactivo">Inactivo</option>
+    </select>
+
+    <label for="foto">Foto del empleado:</label>
+    <input type="file" id="foto" name="foto" accept="image/*">
+
+    <label for="archivos">Archivos nuevos del empleado:</label>
+    <input type="file" id="archivos" name="archivos" multiple>
+
+    <button type="submit">Actualizar</button>
+  </form>
+
+
+  <script src="js/auth.js"></script>
+  <script>
+    const form = document.getElementById('formEditarEmpleado');
+
+    // Obtener id de la URL ?id=123
+    const urlParams = new URLSearchParams(window.location.search);
+    const id = urlParams.get('id');
+
+    async function cargarEmpleado() {
+      const res = await fetch(`/api/empleados/${id}`);
+      const emp = await res.json();
+
+      // Rellenar los campos
+      document.getElementById('id').value = emp.id;
+      document.getElementById('nombre').value = emp.nombre;
+      document.getElementById('apellido_paterno').value = emp.apellido_paterno || '';
+      document.getElementById('apellido_materno').value = emp.apellido_materno || '';
+      document.getElementById('puesto').value = emp.puesto || '';
+      document.getElementById('departamento').value = emp.departamento || '';
+      document.getElementById('imss').value = emp.imss || '';
+      document.getElementById('curp').value = emp.curp || '';
+      document.getElementById('rfc').value = emp.rfc || '';
+      document.getElementById('fecha_nacimiento').value = emp.fecha_nacimiento || '';
+      document.getElementById('fecha_ingreso').value = emp.fecha_ingreso || '';
+      document.getElementById('cuenta_clabe').value = emp.cuenta_clabe || '';
+      document.getElementById('direccion').value = emp.direccion || '';
+      document.getElementById('telefono').value = emp.telefono || '';
+      document.getElementById('estatus').value = emp.estatus || 'Activo';
+    }
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const formData = new FormData(form);
+
+      await fetch(`/api/empleados/${id}`, {
+        method: 'PUT',
+        body: formData
+      });
+
+      alert('Empleado actualizado correctamente');
+      window.location.href = '/empleados.html'; // redirige a la lista de empleados
+    });
+
+    cargarEmpleado();
+  </script>
+</body>
+</html>

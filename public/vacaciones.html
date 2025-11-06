@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Gestión de Vacaciones</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background: #f2f2f2; }
+    button { padding: 6px 12px; border: none; cursor: pointer; border-radius: 4px; }
+    .btn-programar { background-color: #4CAF50; color: white; }
+
+    .modal {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.6); justify-content: center; align-items: center;
+    }
+    .modal-contenido {
+      background: white; padding: 20px; border-radius: 10px; width: 400px;
+    }
+    .cerrar { float: right; cursor: pointer; color: #888; }
+  </style>
+</head>
+<body>
+  <h1>Gestión de Vacaciones</h1>
+   <button id="logoutBtn">Cerrar sesión</button>
+
+  <table id="tablaVacaciones">
+    <thead>
+      <tr>
+        <th>Empleado</th>
+        <th>Antigüedad</th>
+        <th>Días disponibles</th>
+        <th>Próximas vacaciones</th>
+        <th>Últimas vacaciones</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <!-- Modal Programar Vacaciones -->
+  <div id="modalVacaciones" class="modal">
+    <div class="modal-contenido">
+      <span class="cerrar" id="cerrarModal">&times;</span>
+      <h2>Programar Vacaciones</h2>
+      <form id="formVacaciones">
+        <input type="hidden" id="empleadoId">
+        <p><strong>Empleado:</strong> <span id="nombreEmpleado"></span></p>
+        <p><strong>Días disponibles:</strong> <span id="diasDisponibles"></span></p>
+
+        <label>Fecha inicio:</label><br>
+        <input type="date" id="inicio" required><br><br>
+
+        <label>Fecha fin:</label><br>
+        <input type="date" id="fin" required><br><br>
+
+        <label>Días a tomar:</label><br>
+        <input type="number" id="dias" name="dias" min="1" readonly><br><br>
+
+        <button type="submit" class="btn-programar" id="btnGuardar">Guardar</button>
+      </form>
+
+      <hr>
+      <h3>Vacaciones tomadas:</h3>
+      <ul id="vacacionesTomadas">
+        <!-- Se llenará dinámicamente -->
+      </ul>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script>
+  const tablaBody = document.querySelector("#tablaVacaciones tbody");
+  const modal = document.getElementById("modalVacaciones");
+  const cerrarModal = document.getElementById("cerrarModal");
+  const form = document.getElementById("formVacaciones");
+  const btnGuardar = document.getElementById("btnGuardar");
+
+  let diasDisponiblesGlobal = 0;
+  let usuarioActual = null;
+  const token = localStorage.getItem("token");
+
+  // ✅ Verificar token y decodificar datos del usuario
+  async function verificarSesion() {
+    if (!token) {
+      console.warn("No hay token, redirigiendo al login...");
+      window.location.href = "login.html";
+      return;
+    }
+
+    try {
+      // 🔹 Llamamos a una ruta protegida simple solo para validar el token
+      const res = await fetch("/api/vacaciones", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem("token");
+        return window.location.href = "login.html";
+      }
+
+      // 🔹 Opcional: si guardaste info del usuario en localStorage al hacer login
+      const usuarioGuardado = localStorage.getItem("usuario");
+      if (usuarioGuardado) {
+        usuarioActual = JSON.parse(usuarioGuardado);
+      } else {
+        // Si no lo guardaste, podrías obtenerlo del backend con otra ruta si la agregamos
+        usuarioActual = { rol: "usuario" }; // fallback
+      }
+
+      console.log("Usuario actual:", usuarioActual);
+    } catch (err) {
+      console.error("Error verificando token:", err);
+      window.location.href = "login.html";
+    }
+  }
+
+  // ✅ Abrir modal y cargar vacaciones tomadas
+  async function abrirModal(id, nombre, diasDisponibles) {
+    document.getElementById('empleadoId').value = id;
+    document.getElementById('nombreEmpleado').innerText = nombre;
+    document.getElementById('diasDisponibles').innerText = diasDisponibles;
+    diasDisponiblesGlobal = diasDisponibles;
+
+    document.getElementById("inicio").value = '';
+    document.getElementById("fin").value = '';
+    document.getElementById("dias").value = '';
+    btnGuardar.disabled = false;
+
+    try {
+      const res = await fetch(`/api/vacaciones/${id}/tomadas`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const vacaciones = await res.json();
+      const ul = document.getElementById("vacacionesTomadas");
+      ul.innerHTML = '';
+
+      if (!vacaciones.length) {
+        ul.innerHTML = '<li>No ha tomado vacaciones aún</li>';
+      } else {
+        vacaciones.forEach(v => {
+          ul.innerHTML += `<li>${v.fecha_inicio} a ${v.fecha_fin} (${v.dias_totales} días)</li>`;
+        });
+      }
+    } catch (err) {
+      console.error("Error al cargar vacaciones tomadas:", err);
+    }
+
+    modal.style.display = "flex";
+  }
+
+  cerrarModal.onclick = () => modal.style.display = "none";
+  window.onclick = e => { if (e.target == modal) modal.style.display = "none"; }
+
+  function calcularDias() {
+    const inicio = new Date(document.getElementById("inicio").value);
+    const fin = new Date(document.getElementById("fin").value);
+
+    if (inicio && fin && fin >= inicio) {
+      const diffTime = fin.getTime() - inicio.getTime();
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+      document.getElementById("dias").value = diffDays;
+      btnGuardar.disabled = diffDays > diasDisponiblesGlobal;
+    } else {
+      document.getElementById("dias").value = '';
+      btnGuardar.disabled = false;
+    }
+  }
+
+  document.getElementById("inicio").addEventListener("change", calcularDias);
+  document.getElementById("fin").addEventListener("change", calcularDias);
+
+  // ✅ Cargar vacaciones desde el backend con token
+  async function cargarVacaciones() {
+    try {
+      const res = await fetch('/api/vacaciones', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem("token");
+        return window.location.href = "login.html";
+      }
+
+      const data = await res.json();
+      tablaBody.innerHTML = '';
+
+      data.forEach(emp => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${emp.nombre}</td>
+          <td>${emp.antiguedad}</td>
+          <td>${emp.dias_disponibles}</td>
+          <td>${emp.proximas_vacaciones || '—'}</td>
+          <td>${emp.ultimas_vacaciones || '—'}</td>
+          <td>
+            ${usuarioActual?.rol === 'admin'
+              ? '<button class="btn-programar">Programar</button>'
+              : '—'}
+          </td>
+        `;
+
+        if (usuarioActual?.rol === 'admin') {
+          tr.querySelector(".btn-programar").addEventListener("click", () => {
+            abrirModal(emp.id, emp.nombre, emp.dias_disponibles);
+          });
+        }
+
+        tablaBody.appendChild(tr);
+      });
+    } catch (err) {
+      console.error("Error al cargar empleados:", err);
+    }
+  }
+
+  // ✅ Guardar vacaciones (solo admin)
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const empleadoId = document.getElementById("empleadoId").value;
+    const inicio = document.getElementById("inicio").value;
+    const fin = document.getElementById("fin").value;
+    const dias = Number(document.getElementById("dias").value);
+
+    try {
+      const res = await fetch("/api/vacaciones", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          empleado_id: empleadoId,
+          fecha_inicio: inicio,
+          fecha_fin: fin,
+          dias_totales: dias,
+        }),
+      });
+
+      const result = await res.json();
+      alert(result.mensaje || result.error);
+      modal.style.display = "none";
+      cargarVacaciones();
+    } catch (err) {
+      console.error(err);
+      alert("Error al programar vacación");
+    }
+  });
+
+  // ✅ Inicializar
+  async function inicializar() {
+    await verificarSesion();
+    await cargarVacaciones();
+  }
+
+  inicializar();
+</script>
+
+</body>
+</html>
